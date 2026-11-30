@@ -3,11 +3,14 @@
 __pycache__/
 .pytest_cache/
 .env*
-/dataset/
-/crops/
-/crops_p3/
-/single_eyes/
-/annotations_*.json
-/models/upper_eye_templates.npz
+
+# 참가자 촬영 데이터와 학습 결과물은 개인정보·용량 때문에 올리지 않는다
+/data/
+/videos/
+/checkpoints/
 *.mov
 *.mp4
+*.avi
+*.mkv
+*.m4v
+events*.csv
