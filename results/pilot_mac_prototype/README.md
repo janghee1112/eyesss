@@ -57,4 +57,4 @@
 
 ## 재현
 
-이 실험의 코드는 커밋 `23803a0`(브랜치 `main`)에 있다. `scripts/prepare_single_eyes.py`와 `compare_single_eyes.py`를 macOS에서 실행하며, 참가자 촬영 원본과 판독 파일이 필요하다. 참가자 데이터는 개인정보 보호를 위해 저장소에 포함하지 않는다.
+이 실험의 코드는 태그 [`mac-prototype`](https://github.com/janghee1112/eyesss/tree/mac-prototype)(커밋 `23803a0`)에 있다. `scripts/prepare_single_eyes.py`와 `compare_single_eyes.py`를 macOS에서 실행하며, 참가자 촬영 원본과 판독 파일이 필요하다. 참가자 데이터는 개인정보 보호를 위해 저장소에 포함하지 않는다.
