@@ -1,0 +1,13 @@
+.DS_Store
+.venv*/
+__pycache__/
+.pytest_cache/
+.env*
+/dataset/
+/crops/
+/crops_p3/
+/single_eyes/
+/annotations_*.json
+/models/upper_eye_templates.npz
+*.mov
+*.mp4
