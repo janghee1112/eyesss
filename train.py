@@ -128,6 +128,7 @@ def train_one(name, seed, args, dev):
     tag = f"{name}{'_frozen' if frozen else ''}_s{seed}"
     ckpt = os.path.join(args.out, f"{tag}.pt")
     best, wait = -1.0, 0
+    started, epochs_run = time.time(), 0
     for ep in range(args.epochs):
         model.train()
         if frozen:
@@ -142,6 +143,7 @@ def train_one(name, seed, args, dev):
             opt.step()
             total += loss.item() * x.size(0)
         sched.step()
+        epochs_run += 1
 
         ys, ps = predict(model, va, dev)
         f1 = f1_score(ys, ps, pos_label=CLOSED)
@@ -155,7 +157,9 @@ def train_one(name, seed, args, dev):
             if wait >= args.patience:
                 print(f"  조기 종료 (검증 F1 {args.patience}에폭 동안 개선 없음)")
                 break
-    return tag, ckpt, best
+    train_s = time.time() - started
+    print(f"  학습 시간 {train_s / 60:.1f}분 ({epochs_run}에폭, CPU 코어 {torch.get_num_threads()}개)")
+    return tag, ckpt, best, train_s, epochs_run
 
 
 @torch.no_grad()
@@ -238,13 +242,15 @@ def main():
     with open(result_path, "a", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         if new_file:
-            w.writerow(["run", "model", "seed", "frozen", "val_f1", "test_acc", "test_f1", "cpu_ms"])
+            w.writerow(["run", "model", "seed", "frozen", "val_f1", "test_acc", "test_f1", "cpu_ms",
+                        "train_min", "epochs", "threads"])
         for name in args.models:
             for seed in args.seeds:
-                tag, ckpt, val_f1 = train_one(name, seed, args, dev)
+                tag, ckpt, val_f1, train_s, epochs_run = train_one(name, seed, args, dev)
                 acc, f1, ms = test_one(name, tag, ckpt, args, dev, cond_rows)
                 w.writerow([tag, name, seed, args.freeze and name != "cnn",
-                            f"{val_f1:.4f}", f"{acc:.4f}", f"{f1:.4f}", f"{ms:.1f}"])
+                            f"{val_f1:.4f}", f"{acc:.4f}", f"{f1:.4f}", f"{ms:.1f}",
+                            f"{train_s / 60:.1f}", epochs_run, torch.get_num_threads()])
                 f.flush()
                 summary.setdefault(tag.rsplit("_s", 1)[0], []).append((acc, f1, ms))
 
