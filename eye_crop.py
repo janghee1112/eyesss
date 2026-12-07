@@ -23,16 +23,20 @@ class EyeCropper:
     margin: 눈 가로 길이에 더할 여유 비율 (0.6 → 가로의 1.6배 정사각형).
     """
 
-    def __init__(self, video=True, margin=0.6):
+    def __init__(self, video=True, margin=0.6, blendshapes=False):
         vision = mp.tasks.vision
         options = vision.FaceLandmarkerOptions(
-            base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
+            # 경로 대신 내용을 넘긴다: MediaPipe 가 Windows 한글 경로의 파일을 열지 못하기 때문
+            base_options=mp.tasks.BaseOptions(model_asset_buffer=MODEL.read_bytes()),
             running_mode=vision.RunningMode.VIDEO if video else vision.RunningMode.IMAGE,
             num_faces=1,
+            output_face_blendshapes=blendshapes,
         )
         self.landmarker = vision.FaceLandmarker.create_from_options(options)
         self.video = video
         self.margin = margin
+        self.blendshapes = blendshapes
+        self.blink = None  # blendshapes=True 일 때 마지막 프레임의 (왼눈, 오른눈) 감음 계수
         self._last_ts = -1
 
     def __call__(self, frame_bgr, timestamp_ms=0):
@@ -44,8 +48,12 @@ class EyeCropper:
             result = self.landmarker.detect_for_video(image, ts)
         else:
             result = self.landmarker.detect(image)
+        self.blink = None
         if not result.face_landmarks:
             return None
+        if self.blendshapes and result.face_blendshapes:
+            coeff = {c.category_name: float(c.score) for c in result.face_blendshapes[0]}
+            self.blink = (coeff["eyeBlinkLeft"], coeff["eyeBlinkRight"])
 
         h, w = frame_bgr.shape[:2]
         lm = result.face_landmarks[0]

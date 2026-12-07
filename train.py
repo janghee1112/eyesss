@@ -9,6 +9,7 @@
     python train.py                                   # 3개 모델 x 시드 3개, 전체 미세조정
     python train.py --freeze                          # 전이학습 모델은 본체 고정, 마지막 층만 학습
     python train.py --models resnet18 --seeds 0       # 빠른 확인
+    python train.py --threads 6                       # CPU 코어를 6개만 사용 (노트북 발열 줄이기)
 
 결과: checkpoints/results.csv (모델별 점수), checkpoints/by_condition.csv (안경·모자후드·조명별 점수)
 """
@@ -221,8 +222,12 @@ def main():
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--freeze", action="store_true",
                    help="ResNet-18·VGG-19-BN 본체를 고정하고 마지막 층만 학습")
+    p.add_argument("--threads", type=int, default=None,
+                   help="CPU 학습에 쓸 코어 수 (노트북 발열이 심하면 절반 정도로)")
     args = p.parse_args()
 
+    if args.threads:
+        torch.set_num_threads(args.threads)
     os.makedirs(args.out, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     print("device:", dev)

@@ -50,7 +50,8 @@ flowchart LR
 
 ## 3. 설치
 
-Python 3.10 이상과 웹캠이 필요합니다. MediaPipe가 최신 Python을 아직 지원하지 않으면 3.11 또는 3.12 가상환경을 쓰세요.
+Python 3.10 이상과 웹캠이 필요합니다(Windows 11 + Python 3.14 + MediaPipe 1.3에서 확인).
+OneDrive 폴더 안에 가상환경을 만들면 수 GB가 동기화되므로, 가상환경·데이터·체크포인트는 OneDrive 밖에 두는 것을 권장합니다.
 
 ```bash
 python -m venv .venv
@@ -71,23 +72,42 @@ python camera.py collect --tag p1_glasses_none_bright
 `o` 눈 뜸 녹화 → 눈을 뜬 채 약 10초 → `s` 멈춤, `c` 눈 감음 녹화 → 감은 채 약 10초 → `s`, `q` 종료.
 3프레임마다 양쪽 눈 이미지가 `data/raw/open`, `data/raw/closed` 에 저장됩니다.
 
-### 4.2 데이터 수집 (스마트폰 영상)
+### 4.2 데이터 수집 (미리 찍은 영상)
 
-영상 하나에 한 라벨만 담고, 파일 이름 끝에 `_open` 또는 `_closed`를 붙입니다.
+**방법 1. 영상 하나에 라벨 하나**: 파일 이름 끝에 `_open` 또는 `_closed`를 붙입니다.
 
 ```bash
 # videos/p2_noglasses_none_bright_open.mp4, videos/p2_noglasses_none_bright_closed.mp4 …
 python extract_video.py videos/
 ```
 
+**방법 2. 한 영상에 "눈 뜸 약 10초 → 눈 감음 약 10초"**: 목록 파일(manifest)에 영상별 조건을 적습니다.
+
+```bash
+python extract_video.py --manifest manifests/raw_1207.csv --video-dir videos/raw_1207
+```
+
+```csv
+file,tag,layout,switch_s
+화면 기록 2026. 12. 1. 오후 9.37 #2.mov,p1_noglasses_none_bright,open_then_closed,
+```
+
+- 뜸 → 감음 전환 시점은 MediaPipe 눈 감음 계수로 자동으로 찾습니다(영상 길이의 25~75% 구간). 틀리면 `switch_s`에 초를 직접 적습니다.
+- 전환 앞뒤 0.7초, 영상 마지막 2초(녹화를 끄기 전에 눈을 뜨는 경우), 뜸 구간의 깜빡임은 `ambiguous`로 빼고 학습에 쓰지 않습니다.
+- 감음 구간은 감음 계수로 거르지 않습니다. 안경 반사·어둠처럼 어려운 감음 이미지를 일부러 남기기 위해서입니다.
+- 결과 요약은 `data/extract_report.csv`에 남고, 뽑힌 이미지는 사람이 검수합니다.
+
 ### 4.3 분할과 학습
 
 ```bash
-python split_data.py                     # 세션 단위 70/15/15
-python split_data.py --test-person p3    # p3 를 '처음 보는 사람' 테스트로
+python split_data.py                     # 세션(영상) 단위 70/15/15
+python split_data.py --test-person p2    # p2 를 '처음 보는 사람' 테스트로
+python split_data.py --test-tags p1_glasses_none_bright --val-tags p1_noglasses_hat_bright
+                                         # 지정한 조건의 영상을 테스트·검증으로 ('처음 보는 조건')
 
 python train.py                          # 3개 모델 × 시드 3개, 전체 미세조정
 python train.py --freeze                 # 전이학습 모델은 본체 고정, 마지막 층만 학습
+python train.py --threads 6              # CPU 코어 수 제한 (노트북 발열 줄이기)
 ```
 
 결과는 `checkpoints/results.csv`(정확도, F1, CPU 추론 시간)와 `checkpoints/by_condition.csv`(안경·모자후드·조명별 점수)에 쌓입니다.
@@ -111,7 +131,11 @@ python camera.py infer --infer-every 2                    # 느린 컴퓨터: 2�
 | 조건 | 안경(착용/미착용) × 모자·후드(없음/모자/후드) × 조명(밝음/어두움/모니터 빛) |
 | 파일 이름 | `사람_안경_모자후드_조명_세션_라벨_번호_눈.jpg` (예: `p1_glasses_hood_dark_1130143005_closed_00012_0.jpg`) |
 | 분할 | **촬영 세션 단위**. 연속 프레임은 거의 같은 이미지라 무작위로 섞으면 테스트 성능이 부풀려짐 |
-| 공개 데이터 | 참가자 촬영 데이터는 개인정보 보호를 위해 저장소에 포함하지 않음 |
+| 공개 데이터 | 참가자 촬영 데이터는 개인정보 보호를 위해 저장소에 포함하지 않음 (조건 목록 `manifests/`만 포함) |
+
+**1차 수집 (2026-12-01, 12-03)**: 참가자 1명, 영상 18개(안경 2 × 모자·후드 3 × 조명 3, 영상마다 뜸 → 감음, 1080×720·30fps·21~26초).
+눈 이미지 open 3,700장 · closed 3,176장 (애매한 1,260장 제외). 분할은 조명마다 한 영상씩 검증·테스트로 골라
+학습 12개 영상(4,560장) / 검증 3개(1,162장) / 테스트 3개(1,154장)로 나눠 **처음 보는 촬영 조건**에서 평가합니다.
 
 ## 6. 모델과 학습
 

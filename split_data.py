@@ -6,6 +6,8 @@
 사용 예:
     python split_data.py                     # 세션 단위 70/15/15
     python split_data.py --test-person p3    # p3 은 전부 테스트 (처음 보는 사람 평가)
+    python split_data.py --test-tags p1_glasses_none_bright --val-tags p1_noglasses_hat_bright
+                                             # 지정한 조건의 영상을 테스트·검증으로 (처음 보는 조건 평가)
 
 data/raw/ambiguous 에 옮겨 둔 애매한 이미지는 분할에서 제외된다.
 """
@@ -27,6 +29,10 @@ def main():
     p.add_argument("--val", type=float, default=0.15)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--test-person", default=None, help="이 사람(p1, p2 …)을 테스트 전용으로")
+    p.add_argument("--test-tags", nargs="+", default=None,
+                   help="이 조건 태그(예: p1_glasses_none_bright)의 세션을 테스트로")
+    p.add_argument("--val-tags", nargs="+", default=None,
+                   help="이 조건 태그의 세션을 검증으로 (--test-tags 와 함께)")
     args = p.parse_args()
 
     groups = defaultdict(list)  # 세션 → [(라벨, 경로)]
@@ -44,7 +50,23 @@ def main():
         raise SystemExit(f"세션이 {len(sessions)}개뿐이에요. 최소 3개 이상 촬영해 주세요.")
     random.Random(args.seed).shuffle(sessions)
 
-    if args.test_person:
+    def tagged(tags):
+        """세션 키 = 태그_세션번호 → 태그로 시작하는 세션을 고른다."""
+        return [s for s in sessions if any(s.startswith(t + "_") for t in tags)]
+
+    if args.test_tags:
+        test = tagged(args.test_tags)
+        val = tagged(args.val_tags) if args.val_tags else []
+        if len(test) < len(args.test_tags) or (args.val_tags and len(val) < len(args.val_tags)):
+            raise SystemExit("지정한 태그 중 세션이 없는 것이 있어요. 태그 철자를 확인해 주세요.")
+        if set(test) & set(val):
+            raise SystemExit("테스트와 검증에 같은 세션이 들어갔어요.")
+        rest = [s for s in sessions if s not in test and s not in val]
+        if not val:
+            n_val = max(1, round(len(rest) * args.val / (args.train + args.val)))
+            val, rest = rest[:n_val], rest[n_val:]
+        split = {"val": val, "train": rest, "test": test}
+    elif args.test_person:
         test = [s for s in sessions if s.split("_")[0] == args.test_person]
         rest = [s for s in sessions if s not in test]
         if not test:
