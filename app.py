@@ -24,6 +24,13 @@ from detector import EyeRestDetector, load_model  # noqa: E402
 
 STATE_KO = {"open": "👀 눈 뜸", "closed": "😌 눈 감음", "mixed": "😉 한쪽 눈만 감음",
             "unknown": "❓ 얼굴을 찾을 수 없음"}
+# 안전장치(detector._guard)가 판정을 멈춘 이유별 제목과 안내
+REASON_KO = {"far": "📏 너무 멀어요", "angle": "🙂 정면을 봐 주세요"}
+REASON_NOTICE = {
+    "noface": "얼굴이 보이지 않아요. 카메라 정면을 봐 주세요.",
+    "far": "조금 더 가까이 와 주세요. 멀면 눈이 흐려져 잘못 판정할 수 있어요.",
+    "angle": "고개를 바로 하고 카메라를 정면으로 봐 주세요. 카메라가 너무 아래에 있으면 눈높이에 맞춰 주세요.",
+}
 EVENT_KO = {"success": "성공", "complete": "5회 완료", "short": "2초 미만 (세지 않음)",
             "lost": "취소 (얼굴을 놓침)"}
 MODEL = None
@@ -120,7 +127,8 @@ def beep_token(det, info):
 RESET_NOTICE = ("<span style='color:#c62828;font-weight:700'>"
                 "🔄 처음부터 다시 시작해요. 눈을 뜬 상태로 정면을 봐 주세요.</span>")
 LOST_NOTICE = ("<span style='color:#c62828;font-weight:700'>"
-               "⚠️ 얼굴이 화면 밖으로 나가 이번 시도는 취소됐어요. 정면을 보고 눈을 뜬 뒤 다시 해 주세요.</span>")
+               "⚠️ 얼굴이 화면 밖으로 나가거나 자세가 크게 바뀌어 이번 시도는 취소됐어요. "
+               "정면을 보고 눈을 뜬 뒤 다시 해 주세요.</span>")
 NOTICE_SECONDS = 3.0
 
 
@@ -152,11 +160,12 @@ def status_html(info, target=5, beep="", notice=None):
         msg = notice
     probs = (f"감음 확률 왼쪽 {info['ema'][0]:.2f} · 오른쪽 {info['ema'][1]:.2f} · 처리 {info['ms']:.0f}ms"
              if info["probs"] else "&nbsp;")
+    title = REASON_KO.get(info.get("reason"), STATE_KO[info["state"]])
     return f"""
-<div data-beep="{beep}" style="height:300px;box-sizing:border-box;padding:20px;border-radius:16px;
+<div data-beep="{beep}" style="height:320px;box-sizing:border-box;padding:20px;border-radius:16px;
             background:#fafafa;color:#1f2933;border:1px solid #ddd;font-family:sans-serif">
   <div style="height:48px;font-size:32px;font-weight:700;color:{STATE_COLOR[info['state']]}">
-    {STATE_KO[info['state']]}</div>
+    {title}</div>
   <div style="height:44px;margin-top:12px">{dots}
     <span style="font-size:22px;font-weight:700;margin-left:8px;color:#1f2933">{count} / {target}회</span></div>
   <div style="height:22px;margin-top:16px;font-size:16px">감은 시간 {snap['elapsed']:.1f}초 / 2초</div>
@@ -164,7 +173,26 @@ def status_html(info, target=5, beep="", notice=None):
     <div style="height:14px;width:{hold:.0f}%;background:{'#2e7d32' if hold >= 100 else '#c62828'}"></div></div>
   <div style="height:56px;margin-top:16px;font-size:20px">{msg}</div>
   <div style="height:20px;font-size:13px;color:#5f6b76">{probs}</div>
+  <div style="height:20px;font-size:13px;color:#5f6b76">{guard_line(info)}</div>
 </div>"""
+
+
+def guard_line(info):
+    """안전장치 기준을 맞추기 위한 숫자. 기준을 넘은 값은 빨간색으로 보여 준다."""
+    from detector import MAX_PITCH, MAX_ROLL, MAX_YAW, MIN_EYE_PX
+    if info.get("eye_px") is None or info.get("pose") is None:
+        return "&nbsp;"
+
+    def mark(text, bad):
+        return f"<b style='color:#c62828'>{text}</b>" if bad else text
+
+    pitch, yaw, roll = info["pose"]
+    return " · ".join([
+        mark(f"눈 크기 {info['eye_px']:.0f}px (최소 {MIN_EYE_PX})", info["eye_px"] < MIN_EYE_PX),
+        mark(f"위아래 {pitch:+.0f}°", abs(pitch) > MAX_PITCH),
+        mark(f"좌우 {yaw:+.0f}°", abs(yaw) > MAX_YAW),
+        mark(f"기울기 {roll:+.0f}°", abs(roll) > MAX_ROLL),
+    ])
 
 
 def status_md(info, target=5):
@@ -198,7 +226,7 @@ DEBUG = False
 # 다크 모드에서도 읽히도록 바탕(밝은 회색)과 글자(진한 회색) 색을 둘 다 지정한다
 IDLE_TEXT = ("<span style='color:#c62828;font-weight:700;font-size:22px'>"
              "카메라를 켠 뒤, 카메라 아래 ‘녹음’ 버튼을 눌러 시작하세요.</span>")
-IDLE_HTML = ("<div style='height:300px;box-sizing:border-box;padding:20px;border-radius:16px;"
+IDLE_HTML = ("<div style='height:320px;box-sizing:border-box;padding:20px;border-radius:16px;"
              "background:#fafafa;color:#1f2933;border:1px solid #ddd;font-size:20px'>"
              + IDLE_TEXT +
              "<div style='color:#4a5568;font-size:15px;margin-top:12px'>"
@@ -233,7 +261,8 @@ def on_frame(frame_rgb, det):
     elif now < det.get("lost_until", 0):
         notice = LOST_NOTICE
     elif info["state"] == "unknown":
-        notice = "<span style='color:#c62828;font-weight:700'>얼굴이 보이지 않아요. 카메라 정면을 봐 주세요.</span>"
+        text = REASON_NOTICE.get(info.get("reason"), REASON_NOTICE["noface"])
+        notice = f"<span style='color:#c62828;font-weight:700'>{text}</span>"
     else:
         notice = None
     return view, status_html(info, beep=beep, notice=notice), det

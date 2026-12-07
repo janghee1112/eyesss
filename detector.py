@@ -18,6 +18,14 @@ TH_CLOSE = 0.6  # 눈별 이동평균 감음 확률이 이 값을 넘으면 감�
 TH_OPEN = 0.4   # 이 값 아래로 내려가야 다시 뜸
 EMA = 0.5       # 이동평균에서 새 값의 비중
 
+# 안전장치: 학습 데이터(40~80cm, 정면)와 너무 다른 장면은 판정하지 않고 안내한다.
+# 멀거나 고개를 많이 돌리면 모델이 '감음'으로 잘못 보는 일이 확인됐기 때문이다.
+# 값은 임시. 화면에 나오는 숫자를 보며 실제 웹캠으로 맞춘다.
+MIN_EYE_PX = 18   # 눈 가로 길이(픽셀)가 이보다 작으면 '너무 멀다'
+MAX_PITCH = 20    # 고개 위아래(도). 카메라가 아래에서 올려다보는 각도도 여기에 걸린다
+MAX_YAW = 25      # 고개 좌우(도)
+MAX_ROLL = 35     # 고개 기울기(도). 기울기는 eye_crop 이 보정하므로 넉넉히 둔다
+
 
 def load_model(name, ckpt):
     model = build(name, pretrained=False)
@@ -40,9 +48,24 @@ class EyeRestDetector:
                          for e, _ in eyes])
         return torch.softmax(self.model(x), 1)[:, CLOSED].tolist()
 
+    def _guard(self, eyes):
+        """판정해도 되는 장면인지 본다. None(괜찮음) | 'noface' | 'far' | 'angle'."""
+        if not eyes:
+            return "noface"
+        if self.crop.eye_px is not None and self.crop.eye_px < MIN_EYE_PX:
+            return "far"
+        if self.crop.pose is not None:
+            pitch, yaw, roll = self.crop.pose
+            if abs(pitch) > MAX_PITCH or abs(yaw) > MAX_YAW or abs(roll) > MAX_ROLL:
+                return "angle"
+        return None
+
     def process(self, frame_bgr, t):
         t0 = time.perf_counter()
         eyes = self.crop(frame_bgr, t * 1000)
+        reason = self._guard(eyes)
+        if reason:
+            eyes = None  # 믿을 수 없는 장면 → '얼굴 없음'과 같이 다룬다 (진행 중인 시도는 0.3초 뒤 취소)
         boxes, probs = None, None
         if eyes:
             probs = self._closed_probs(eyes)
@@ -60,14 +83,20 @@ class EyeRestDetector:
         snap = self.session.update(state, t)
         self.ms = (time.perf_counter() - t0) * 1000
         return {"state": state, "probs": probs, "ema": list(self.ema), "boxes": boxes,
-                "closed": list(self.closed), "snap": snap, "ms": self.ms}
+                "quads": self.crop.quads if eyes else None, "closed": list(self.closed),
+                "snap": snap, "ms": self.ms, "reason": reason,
+                "pose": self.crop.pose, "eye_px": self.crop.eye_px}
 
     def draw(self, frame_bgr, info, target=5):
         """눈 상자와 성공 횟수(예: 1/5)를 그린다. 자세한 한글 안내는 화면 옆 상태판에서 보여 준다."""
         out = frame_bgr.copy()
+        quads = info.get("quads")
         for i, box in enumerate(info["boxes"] or []):
             color = (0, 0, 255) if info["closed"][i] else (0, 200, 0)
-            cv2.rectangle(out, box[:2], box[2:], color, 3)
+            if quads:  # 기울기 보정으로 실제 자른 (기울어진) 네모를 그린다
+                cv2.polylines(out, [quads[i].astype("int32").reshape(-1, 1, 2)], True, color, 3)
+            else:
+                cv2.rectangle(out, box[:2], box[2:], color, 3)
         snap = info["snap"]
         h, w = out.shape[:2]
         scale = max(w / 640, 0.6)

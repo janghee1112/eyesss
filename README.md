@@ -40,12 +40,12 @@ flowchart LR
 
 | 파일 | 역할 |
 |---|---|
-| `eye_crop.py` | MediaPipe Face Landmarker(`models/face_landmarker_v1.task`)로 양쪽 눈을 정사각형으로 잘라냄 |
+| `eye_crop.py` | MediaPipe Face Landmarker(`models/face_landmarker_v1.task`)로 양쪽 눈을 정사각형으로 잘라냄. 고개를 기울여도 두 눈을 잇는 선이 수평이 되도록 돌려서 자름(기울기 보정) |
 | `camera.py` | `collect`: 웹캠 데이터 수집 / `infer`: 실시간 인식 (웹캠·영상 파일) |
 | `extract_video.py` | 스마트폰 등으로 찍은 영상에서 눈 이미지를 뽑아 `data/raw`에 저장 |
 | `split_data.py` | 촬영 세션 단위로 train / val / test 분할 |
 | `train.py` | 기본 CNN · ResNet-18 · VGG-19-BN 학습, 테스트, 조건별 평가, CPU 속도 측정 |
-| `app.py`, `detector.py` | Gradio 데모 화면(웹캠·영상 파일, 소리 알림)과 프레임 판정 엔진 |
+| `app.py`, `detector.py` | Gradio 데모 화면(웹캠·영상 파일, 소리 알림)과 프레임 판정 엔진. 너무 멀거나(눈 가로 18px 미만) 고개 각도가 크면(위아래 20°, 좌우 25°, 기울기 35° 초과) 판정을 멈추고 안내함(안전장치, 기준은 `detector.py` 맨 위) |
 | `evaluate.py` | 학습 없이 저장된 모델로 테스트 데이터 채점 (다른 사람 데이터 평가용) |
 | `session.py` | “2초 이상 감았다 뜨기” 횟수 판정 규칙 |
 | `tests/test_session.py` | 판정 규칙 테스트 18개 |
