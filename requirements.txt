@@ -5,4 +5,4 @@ mediapipe
 numpy
 pillow
 scikit-learn
-gradio
+gradio>=6

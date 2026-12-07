@@ -50,7 +50,38 @@ flowchart LR
 | `session.py` | “2초 이상 감았다 뜨기” 횟수 판정 규칙 |
 | `tests/test_session.py` | 판정 규칙 테스트 18개 |
 
-## 3. 설치
+## 3. 빠른 시작: 데모 화면만 실행하기
+
+학습된 모델(`models/eye_resnet18.pt`, 43MB)이 저장소에 들어 있어서, 받기만 하면 바로 데모를 실행할 수 있습니다.
+
+**맥북 (macOS, 터미널)**
+
+```bash
+git clone https://github.com/janghee1112/eyesss.git
+cd eyesss
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
+```
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/janghee1112/eyesss.git
+cd eyesss
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
+
+- 브라우저가 자동으로 열립니다(안 열리면 `http://127.0.0.1:7860`). **Chrome** 권장입니다.
+- 처음 한 번은 브라우저가 카메라 권한을 묻습니다. 맥은 **시스템 설정 → 개인정보 보호 및 보안 → 카메라**에서 브라우저(Chrome)가 켜져 있어야 합니다.
+- 카메라를 켠 뒤 카메라 아래 **‘녹음’ 버튼**을 누르면 판정이 시작됩니다(소리 녹음·영상 저장 없음). 소리를 켜 두세요.
+- 이미 저장소를 받아 둔 경우에는 `git pull`로 최신 코드와 모델을 받은 뒤 실행합니다.
+
+## 4. 설치 (학습까지 하려면)
 
 Python 3.10 이상과 웹캠이 필요합니다(Windows 11 + Python 3.14 + MediaPipe 1.3에서 확인).
 OneDrive 폴더 안에 가상환경을 만들면 수 GB가 동기화되므로, 가상환경·데이터·체크포인트는 OneDrive 밖에 두는 것을 권장합니다.
@@ -63,9 +94,9 @@ pip install -r requirements.txt
 
 VGG-19-BN 학습은 CPU에서 매우 느리므로 GPU(또는 Google Colab)를 권장합니다. 추론은 노트북 CPU에서 합니다.
 
-## 4. 사용법
+## 5. 사용법
 
-### 4.1 데이터 수집 (웹캠)
+### 5.1 데이터 수집 (웹캠)
 
 ```bash
 python camera.py collect --tag p1_glasses_none_bright
@@ -74,7 +105,7 @@ python camera.py collect --tag p1_glasses_none_bright
 `o` 눈 뜸 녹화 → 눈을 뜬 채 약 10초 → `s` 멈춤, `c` 눈 감음 녹화 → 감은 채 약 10초 → `s`, `q` 종료.
 3프레임마다 양쪽 눈 이미지가 `data/raw/open`, `data/raw/closed` 에 저장됩니다.
 
-### 4.2 데이터 수집 (미리 찍은 영상)
+### 5.2 데이터 수집 (미리 찍은 영상)
 
 **방법 1. 영상 하나에 라벨 하나**: 파일 이름 끝에 `_open` 또는 `_closed`를 붙입니다.
 
@@ -99,7 +130,7 @@ file,tag,layout,switch_s
 - 감음 구간은 감음 계수로 거르지 않습니다. 안경 반사·어둠처럼 어려운 감음 이미지를 일부러 남기기 위해서입니다.
 - 결과 요약은 `data/extract_report.csv`에 남고, 뽑힌 이미지는 사람이 검수합니다.
 
-### 4.3 분할과 학습
+### 5.3 분할과 학습
 
 ```bash
 python split_data.py                     # 세션(영상) 단위 70/15/15
@@ -114,10 +145,11 @@ python train.py --threads 6              # CPU 코어 수 제한 (노트북 발�
 
 결과는 `checkpoints/results.csv`(정확도, F1, CPU 추론 시간)와 `checkpoints/by_condition.csv`(안경·모자후드·조명별 점수)에 쌓입니다.
 
-### 4.4 데모 화면 (Gradio, 권장)
+### 5.4 데모 화면 (Gradio, 권장)
 
 ```bash
-python app.py --model resnet18 --ckpt checkpoints/resnet18_s0.pt
+python app.py                                      # 저장소의 models/eye_resnet18.pt 사용
+python app.py --ckpt checkpoints/resnet18_s0.pt    # 직접 학습한 모델로 실행
 ```
 
 브라우저가 열리면(내 PC 전용 주소 `127.0.0.1`, 외부 공유 링크 없음)
@@ -128,7 +160,7 @@ python app.py --model resnet18 --ckpt checkpoints/resnet18_s0.pt
   얼굴이 화면 밖으로 나가 취소되면 **뚜—** 소리가 납니다.
 - **영상 파일 (데모)**: 처음 보는 영상을 올리면 성공 횟수, 동작 기록 표, 시간별 감음 확률 그래프를 보여 줍니다.
 
-### 4.5 실시간 인식 (OpenCV 창)
+### 5.5 실시간 인식 (OpenCV 창)
 
 ```bash
 python camera.py infer --model resnet18 --ckpt checkpoints/resnet18_s0.pt
@@ -138,7 +170,7 @@ python camera.py infer --infer-every 2                    # 느린 컴퓨터: 2�
 
 화면에 상태(OPEN / CLOSED / ONE EYE / NO FACE), 눈별 감음 확률, 감은 시간, `Count n/5`, 처리 속도(fps, 단계별 ms)가 표시됩니다. `r` 횟수 초기화, `q` 종료.
 
-## 5. 데이터
+## 6. 데이터
 
 | 항목 | 내용 |
 |---|---|
@@ -153,7 +185,7 @@ python camera.py infer --infer-every 2                    # 느린 컴퓨터: 2�
 눈 이미지 open 3,700장 · closed 3,176장 (애매한 1,260장 제외). 분할은 조명마다 한 영상씩 검증·테스트로 골라
 학습 12개 영상(4,560장) / 검증 3개(1,162장) / 테스트 3개(1,154장)로 나눠 **처음 보는 촬영 조건**에서 평가합니다.
 
-## 6. 모델과 학습
+## 7. 모델과 학습
 
 | 모델 | 학습 방식 | 비고 |
 |---|---|---|
@@ -164,7 +196,7 @@ python camera.py infer --infer-every 2                    # 느린 컴퓨터: 2�
 공통 설정: 입력 112×112, AdamW, 코사인 학습률, 배치 32, 최대 30에폭, 검증 F1 기준 조기 종료(5에폭), 클래스 가중 손실,
 증강(밝기·대비 ±40%, ±10° 회전, 좌우 반전), 시드 0·1·2 반복 후 평균 ± 표준편차.
 
-## 7. 판정 규칙
+## 8. 판정 규칙
 
 1. 양쪽 눈을 **따로** 분류하고, 눈마다 이동평균한 감음 확률이 0.6을 넘으면 감음, 0.4 아래면 뜸으로 봅니다.
 2. 두 눈 모두 감음이면 `closed`, 한쪽만이면 `mixed`(한쪽 눈 감김), 얼굴이 없으면 `unknown`.
@@ -180,7 +212,7 @@ python camera.py infer --infer-every 2                    # 느린 컴퓨터: 2�
 python -m unittest discover -s tests     # 판정 규칙 테스트
 ```
 
-## 8. 실험 설계
+## 9. 실험 설계
 
 | 실험 | 비교 | 질문 |
 |---|---|---|
@@ -192,7 +224,7 @@ python -m unittest discover -s tests     # 판정 규칙 테스트
 
 평가 지표: 눈 이미지 기준 정확도·F1(감음을 양성), 혼동 행렬, 조건별 점수 / 동작 기준 실제 횟수 대비 맞힌·놓친·잘못 센 횟수(`--log`).
 
-## 9. 1차 실험 결과 (참가자 1명, 처음 보는 촬영 조건)
+## 10. 1차 실험 결과 (참가자 1명, 처음 보는 촬영 조건)
 
 같은 사람이면 기본 CNN(100%)과 ResNet-18(99.9%) 모두 거의 완벽했고, 본체를 고정한 VGG-19-BN은 92.1%로 가장 낮고 느렸습니다.
 '처음 보는 사람' 평가는 두 번째 참가자 데이터로 진행합니다. [자세한 결과](results/2026-12-07_first_run/README.md)
@@ -203,7 +235,7 @@ python -m unittest discover -s tests     # 판정 규칙 테스트
 | ResNet-18 | 99.9% | 0.999 | 19.2 ms |
 | VGG-19-BN (본체 고정) | 92.1% | 0.909 | 114.3 ms |
 
-## 10. 예비 실험 (이전 macOS 프로토타입)
+## 11. 예비 실험 (이전 macOS 프로토타입)
 
 팀원이 먼저 만든 macOS 프로토타입에서 세 참가자 교차 평가를 했습니다. 파이프라인이 달라 본 실험 수치는 아니지만, 아래 설계 결정의 근거가 되었습니다. [자세한 결과](results/pilot_mac_prototype/README.md)
 
@@ -218,7 +250,7 @@ python -m unittest discover -s tests     # 판정 규칙 테스트
 - 안경 조건이 가장 어려움(정면 99.0%, 안경 86.7%) → 안경·모자·후드 조건 실험
 - 판정 규칙(연속 확인, 윙크 무시, 끊김 취소)과 테스트를 이 프로토타입에서 옮겨 왔습니다.
 
-## 11. 한계
+## 12. 한계
 
 - 참여자가 팀원 몇 명뿐이라 처음 보는 사람에게는 성능이 떨어질 수 있습니다.
 - 눈 피로를 진단하는 도구가 아니라 휴식 습관을 돕는 보조 도구입니다.

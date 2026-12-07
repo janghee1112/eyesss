@@ -1,6 +1,7 @@
 """눈 휴식 프로그램 — Gradio 화면 (내 PC에서만 실행, 외부 공유 링크 없음).
 
-    python app.py --model resnet18 --ckpt checkpoints/resnet18_s0.pt
+    python app.py                     # 저장소에 들어 있는 models/eye_resnet18.pt 로 실행 (맥은 python3)
+    python app.py --model resnet18 --ckpt checkpoints/resnet18_s0.pt   # 직접 학습한 모델로 실행
 
 브라우저가 열리면
     [실시간 웹캠] 카메라를 켜고 눈을 2초 이상 감았다 뜨기를 5번 한다.
@@ -10,6 +11,7 @@ import argparse
 import inspect
 import os
 import time
+from pathlib import Path
 
 # Gradio 사용 통계 전송을 끈다 (gradio 를 불러오기 전에 설정해야 한다)
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
@@ -25,6 +27,7 @@ STATE_KO = {"open": "👀 눈 뜸", "closed": "😌 눈 감음", "mixed": "😉 
 EVENT_KO = {"success": "성공", "complete": "5회 완료", "short": "2초 미만 (세지 않음)",
             "lost": "취소 (얼굴을 놓침)"}
 MODEL = None
+DEFAULT_CKPT = Path(__file__).resolve().parent / "models" / "eye_resnet18.pt"
 # 웹캠 해상도를 낮춰 브라우저 → 서버 전송을 빠르게 한다 (Gradio 6: webcam_options, 5: webcam_constraints)
 _CONSTRAINTS = {"video": {"width": {"ideal": 640}, "height": {"ideal": 480}}}
 _IMAGE_PARAMS = inspect.signature(gr.Image).parameters
@@ -283,8 +286,8 @@ def on_video(path, every):
     return summary, curve, table
 
 
-def build_ui():
-    with gr.Blocks(title="눈 휴식 프로그램") as demo:
+def build_ui(blocks_kw=None):
+    with gr.Blocks(title="눈 휴식 프로그램", **(blocks_kw or {})) as demo:
         gr.Markdown("# 👁️ 눈 휴식 프로그램\n눈을 **2초 이상 감았다 뜨기**를 **5회** 하면 완료예요. "
                     "영상은 저장하지 않고 이 컴퓨터 안에서만 처리해요.")
         with gr.Tab("실시간 웹캠"):
@@ -324,18 +327,25 @@ def main():
     global MODEL
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="resnet18", choices=["cnn", "resnet18", "vgg19_bn"])
-    p.add_argument("--ckpt", default="checkpoints/resnet18_s0.pt")
+    p.add_argument("--ckpt", default=str(DEFAULT_CKPT),
+                   help="모델 파일 (기본: 저장소의 models/eye_resnet18.pt)")
     p.add_argument("--port", type=int, default=7860)
     p.add_argument("--debug", action="store_true", help="웹캠 프레임마다 간격·상태를 터미널에 출력")
     args = p.parse_args()
     global DEBUG
     DEBUG = args.debug
+    if not Path(args.ckpt).exists():
+        raise SystemExit(f"모델 파일이 없어요: {args.ckpt}\n저장소를 최신으로 받았는지(git pull) 확인해 주세요.")
     import torch
     torch.set_num_threads(INFER_THREADS)
     MODEL = load_model(args.model, args.ckpt)
+    # 소리 스크립트(head)를 넣는 곳이 Gradio 버전마다 다르다: 6 은 launch(), 5 이하는 Blocks()
+    if "head" in inspect.signature(gr.Blocks.launch).parameters:
+        demo, launch_kw = build_ui(), {"head": SOUND_JS}
+    else:
+        demo, launch_kw = build_ui({"head": SOUND_JS}), {}
     # 내 PC 에서만 열린다. share=True(외부 공유 링크)는 쓰지 않는다.
-    build_ui().launch(server_name="127.0.0.1", server_port=args.port, share=False, inbrowser=True,
-                      head=SOUND_JS)
+    demo.launch(server_name="127.0.0.1", server_port=args.port, share=False, inbrowser=True, **launch_kw)
 
 
 if __name__ == "__main__":
