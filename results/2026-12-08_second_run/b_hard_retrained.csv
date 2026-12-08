@@ -1,0 +1,7 @@
+﻿run,model,seed,frozen,val_f1,test_acc,test_f1,cpu_ms,train_min,epochs,threads
+resnet18_s0,resnet18,0,False,1.0000,1.0000,1.0000,19.6,17.5,6,4
+cnn_s0,cnn,0,False,1.0000,0.9580,0.9519,6.0,11.1,6,4
+resnet18_s1,resnet18,1,False,1.0000,1.0000,1.0000,21.9,17.2,6,4
+resnet18_s2,resnet18,2,False,1.0000,1.0000,1.0000,17.8,16.9,6,4
+cnn_s1,cnn,1,False,1.0000,0.9971,0.9966,6.1,12.9,7,4
+cnn_s2,cnn,2,False,1.0000,0.9630,0.9580,8.6,12.6,7,4

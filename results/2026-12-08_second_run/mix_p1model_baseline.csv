@@ -1,0 +1,4 @@
+﻿run,model,data,split,test_acc,test_f1,cpu_ms,threads
+cnn_s0,cnn,data_mix,test,1.0000,1.0000,24.0,2
+eye_resnet18,resnet18,data_mix,test,0.9987,0.9986,52.5,2
+vgg19_bn_frozen_s0,vgg19_bn,data_mix,test,0.9150,0.9057,396.5,2

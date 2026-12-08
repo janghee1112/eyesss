@@ -1,0 +1,4 @@
+﻿run,model,seed,frozen,val_f1,test_acc,test_f1,cpu_ms,train_min,epochs,threads
+resnet18_s0,resnet18,0,False,1.0000,1.0000,1.0000,13.3,25.2,6,4
+cnn_s0,cnn,0,False,1.0000,1.0000,1.0000,8.2,12.6,7,4
+vgg19_bn_frozen_s0,vgg19_bn,0,True,0.9382,0.9150,0.9134,96.2,37.1,6,4
