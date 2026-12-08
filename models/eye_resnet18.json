@@ -1,10 +1,10 @@
 {
   "model": "ResNet-18 (torchvision), 2 classes: closed=0, open=1",
   "file": "eye_resnet18.pt",
-  "input": "single eye crop from eye_crop.py, resized to 112x112, ImageNet mean/std",
+  "input": "single eye crop from eye_crop.py with roll alignment (align=True), resized to 112x112, ImageNet mean/std",
   "training": "full fine-tuning from ImageNet weights, AdamW lr 1e-4, batch 32, class-weighted loss, early stopping on val F1",
-  "data": "participant p1 only, 18 videos (manifests/raw_1207.csv), train 12 videos / val 3 / test 3",
-  "test_result": "accuracy 99.9%, F1(closed) 0.999 on 3 held-out condition videos (same person)",
-  "trained_on": "2026-12-07, seed 0, 3 epochs (best at epoch 1)",
-  "note": "First-round model for the demo. Will be replaced after retraining with a second participant."
+  "data": "participants p1 + p2. p1: 18 videos (manifests/raw_1207.csv). p2: 10 videos (manifests/raw_p2.csv, incl. far and low-angle). train = p1 15 + p2 6 videos, val = p1 3 videos, test = p2 4 videos (glasses_none_bright, noglasses_none_dark, glasses_none_monitor, noglasses_hat_bright)",
+  "test_result": "accuracy 100% (1494 eye images) on 4 held-out p2 videos; action test videos counted correctly (3/3, 1/1)",
+  "trained_on": "2026-12-08, seed 0, 6 epochs (early stopping)",
+  "previous": "2026-12-07 first-round model trained on p1 only: 99.9% same-person test, 98.3% on all p2 videos (88.9% at far distance)"
 }

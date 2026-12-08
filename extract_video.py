@@ -8,9 +8,11 @@
 방법 2) 목록 파일(manifest): 한 영상 안에 '눈 뜸 → 눈 감음'을 이어 찍은 경우.
     python extract_video.py --manifest manifests/raw_1207.csv --video-dir videos/raw_1207
 
-    manifest 열: file, tag, layout[, switch_s]
+    manifest 열: file, tag, layout[, switch_s, tail_s]
         layout = open | closed | open_then_closed
         switch_s = (선택) 사람이 확인한 뜸→감음 전환 시각(초). 비우면 자동으로 찾는다.
+                   안경을 쓰면 MediaPipe 감음 계수가 거의 안 올라가 자동 검출이 틀리므로 직접 적는다.
+        tail_s   = (선택) 이 영상만 끝에서 뺄 초. 비우면 --tail 값.
     open_then_closed 영상은 뜸에서 감음으로 바뀌는 시점을 찾아 앞은 open, 뒤는 closed 로 나눈다.
     - 바뀌는 시점: MediaPipe 눈 감음 계수의 평균 차이가 가장 큰 지점
     - 바뀌는 시점 앞뒤 --guard 초(기본 0.7초)는 애매하므로 ambiguous 로 뺀다
@@ -168,9 +170,11 @@ def main():
                     continue
                 if item["layout"] == "open_then_closed":
                     manual = (item.get("switch_s") or "").strip()
+                    tail = (item.get("tail_s") or "").strip()
                     row = extract_open_then_closed(path, item["tag"], args.raw, args.every,
                                                    args.guard, args.blink_jump,
-                                                   float(manual) if manual else None, args.tail)
+                                                   float(manual) if manual else None,
+                                                   float(tail) if tail else args.tail)
                 else:
                     frames, missed = read_frames(path, args.every)
                     session = session_of(path)
